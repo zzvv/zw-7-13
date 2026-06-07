@@ -41,7 +41,7 @@ import { useEditorStore } from '../stores/editor.js'
 import WidgetRenderer from './WidgetRenderer.vue'
 
 const store = useEditorStore()
-const { focusWidgetId } = storeToRefs(store)
+const { focusTick } = storeToRefs(store)
 const wrapRef = ref(null)
 const stageRef = ref(null)
 const innerRef = ref(null)
@@ -78,9 +78,9 @@ function scrollToWidget(id) {
   })
 }
 
-watch(focusWidgetId, (id) => {
-  if (id) {
-    scrollToWidget(id)
+watch(focusTick, () => {
+  if (store.focusWidgetId) {
+    scrollToWidget(store.focusWidgetId)
   }
 }, { flush: 'post' })
 

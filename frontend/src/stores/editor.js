@@ -15,6 +15,7 @@ export const useEditorStore = defineStore('editor', () => {
   const historyIndex = ref(-1)
   const highlightId = ref(null)
   const focusWidgetId = ref(null)
+  const focusTick = ref(0)
   let highlightTimer = null
 
   const selectedWidgets = computed(() => widgets.value.filter(w => selectedIds.value.includes(w.id)))
@@ -95,6 +96,7 @@ export const useEditorStore = defineStore('editor', () => {
   function focusWidget(id) {
     selectWidget(id, false)
     focusWidgetId.value = id
+    focusTick.value++
     flashWidget(id, 2500)
   }
 
@@ -175,7 +177,7 @@ export const useEditorStore = defineStore('editor', () => {
   snapshot()
 
   return {
-    canvasWidth, canvasHeight, scale, widgets, selectedIds, selectedWidgets, highlightId, typeNameMap, focusWidgetId,
+    canvasWidth, canvasHeight, scale, widgets, selectedIds, selectedWidgets, highlightId, typeNameMap, focusWidgetId, focusTick,
     history, historyIndex,
     addWidget, updateWidget, removeWidget, selectWidget, moveBy,
     bringToFront, sendToBack, undo, redo, exportJSON, importJSON, clearCanvas, snapshot, flashWidget, focusWidget

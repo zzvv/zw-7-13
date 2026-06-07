@@ -17,6 +17,7 @@
             v-if="w.visible"
             :widget="w"
             :selected="store.selectedIds.includes(w.id)"
+            :highlight="store.highlightId === w.id"
             @select="store.selectWidget(w.id, $event)"
             @update="store.updateWidget(w.id, $event)"
             @bring-to-front="store.bringToFront(w.id)"

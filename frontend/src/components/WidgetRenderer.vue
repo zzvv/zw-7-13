@@ -1,7 +1,7 @@
 <template>
   <div
     class="widget-wrap"
-    :class="{ selected }"
+    :class="{ selected, highlight }"
     :style="wrapStyle"
     @mousedown.stop="onMouseDown"
   >
@@ -29,7 +29,7 @@ import NumberWidget from './widgets/NumberWidget.vue'
 import ClockWidget from './widgets/ClockWidget.vue'
 import BorderWidget from './widgets/BorderWidget.vue'
 
-const props = defineProps({ widget: Object, selected: Boolean })
+const props = defineProps({ widget: Object, selected: Boolean, highlight: Boolean })
 const emit = defineEmits(['select', 'update', 'bring-to-front'])
 
 const widgetComponent = computed(() => {
@@ -118,6 +118,35 @@ function onResize(e, dir) {
 }
 .widget-wrap.selected {
   outline: 1px dashed #409eff;
+}
+.widget-wrap.highlight {
+  animation: widget-flash 1.2s ease-out;
+}
+.widget-wrap.highlight::before {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  border: 2px solid #ffcc00;
+  border-radius: 2px;
+  animation: widget-outline-flash 1.2s ease-out;
+  pointer-events: none;
+  z-index: 9998;
+  box-shadow: 0 0 12px rgba(255, 204, 0, 0.8);
+}
+@keyframes widget-flash {
+  0%, 100% { filter: none; }
+  20% { filter: brightness(1.6) drop-shadow(0 0 8px #ffcc00); }
+  40% { filter: brightness(1.1); }
+  60% { filter: brightness(1.5) drop-shadow(0 0 6px #ffcc00); }
+  80% { filter: brightness(1.1); }
+}
+@keyframes widget-outline-flash {
+  0%, 100% { opacity: 0; }
+  10% { opacity: 1; }
+  30% { opacity: 0.3; }
+  50% { opacity: 1; }
+  70% { opacity: 0.4; }
+  90% { opacity: 0.8; }
 }
 .resize-handle {
   position: absolute;

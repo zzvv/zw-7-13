@@ -13,9 +13,28 @@ export const useEditorStore = defineStore('editor', () => {
   const selectedIds = ref([])
   const history = ref([])
   const historyIndex = ref(-1)
+  const highlightId = ref(null)
 
   const selectedWidgets = computed(() => widgets.value.filter(w => selectedIds.value.includes(w.id)))
   const maxZIndex = computed(() => widgets.value.length ? Math.max(...widgets.value.map(w => w.zIndex)) : 0)
+
+  const typeNameMap = {
+    text: '文本',
+    image: '图片',
+    rect: '矩形',
+    'chart-line': '折线图',
+    'chart-bar': '柱状图',
+    'chart-pie': '饼图',
+    number: '数字翻牌',
+    clock: '实时时钟',
+    border: '边框框'
+  }
+
+  function getDefaultName(type) {
+    const base = typeNameMap[type] || '组件'
+    const count = widgets.value.filter(w => w.type === type).length + 1
+    return `${base}${count}`
+  }
 
   function snapshot() {
     if (historyIndex.value < history.value.length - 1) {
@@ -31,6 +50,7 @@ export const useEditorStore = defineStore('editor', () => {
     const w = {
       id: genId(),
       type,
+      name: defaults.name || getDefaultName(type),
       x: x || 50,
       y: y || 50,
       width: defaults.width || 300,
@@ -49,6 +69,7 @@ export const useEditorStore = defineStore('editor', () => {
   function updateWidget(id, patch) {
     const w = widgets.value.find(i => i.id === id)
     if (!w) return
+    if (patch.name !== undefined) w.name = patch.name
     if (patch.x !== undefined) w.x = patch.x
     if (patch.y !== undefined) w.y = patch.y
     if (patch.width !== undefined) w.width = patch.width
@@ -58,6 +79,13 @@ export const useEditorStore = defineStore('editor', () => {
     if (patch.visible !== undefined) w.visible = patch.visible
     if (patch.locked !== undefined) w.locked = patch.locked
     if (patch.props) w.props = { ...w.props, ...patch.props }
+  }
+
+  function flashWidget(id) {
+    highlightId.value = id
+    setTimeout(() => {
+      highlightId.value = null
+    }, 1200)
   }
 
   function removeWidget(id) {
@@ -137,8 +165,9 @@ export const useEditorStore = defineStore('editor', () => {
   snapshot()
 
   return {
-    canvasWidth, canvasHeight, scale, widgets, selectedIds, selectedWidgets,
+    canvasWidth, canvasHeight, scale, widgets, selectedIds, selectedWidgets, highlightId, typeNameMap,
+    history, historyIndex,
     addWidget, updateWidget, removeWidget, selectWidget, moveBy,
-    bringToFront, sendToBack, undo, redo, exportJSON, importJSON, clearCanvas, snapshot
+    bringToFront, sendToBack, undo, redo, exportJSON, importJSON, clearCanvas, snapshot, flashWidget
   }
 })

@@ -56,35 +56,109 @@
       </el-collapse-item>
     </el-collapse>
 
-    <div class="panel-title" style="margin-top: 12px">图层</div>
+    <div class="panel-title layer-title">
+      <span>图层</span>
+      <span class="layer-count">{{ filteredWidgets.length }}/{{ store.widgets.length }}</span>
+    </div>
+
+    <div class="layer-filters">
+      <el-input
+        v-model="searchKeyword"
+        size="small"
+        placeholder="搜索组件名称..."
+        clearable
+        class="search-input"
+      >
+        <template #prefix>
+          <el-icon><Search /></el-icon>
+        </template>
+      </el-input>
+      <el-select
+        v-model="filterType"
+        size="small"
+        placeholder="按类型筛选"
+        clearable
+        class="filter-select"
+      >
+        <el-option
+          v-for="(label, value) in store.typeNameMap"
+          :key="value"
+          :label="label"
+          :value="value"
+        />
+      </el-select>
+    </div>
+
     <div class="layer-list">
       <div
-        v-for="w in sortedWidgets"
+        v-for="w in filteredWidgets"
         :key="w.id"
         class="layer-item"
         :class="{ active: store.selectedIds.includes(w.id), hidden: !w.visible }"
-        @click="store.selectWidget(w.id, $event.ctrlKey || $event.metaKey)"
+        @click="onLayerClick(w.id, $event)"
       >
         <el-icon size="12"><component :is="iconMap[w.type] || Document" /></el-icon>
-        <span class="layer-name">{{ w.type }}</span>
+        <template v-if="editingId === w.id">
+          <input
+            ref="editInputRef"
+            v-model="editName"
+            class="layer-name-input"
+            @blur="commitEdit(w)"
+            @keyup.enter="commitEdit(w)"
+            @keyup.esc="cancelEdit"
+            @click.stop
+          />
+        </template>
+        <span v-else class="layer-name" @dblclick.stop="startEdit(w)">
+          <span v-if="!searchKeyword">{{ w.name || w.type }}</span>
+          <span v-else v-html="highlightText(w.name || w.type, searchKeyword)"></span>
+        </span>
         <span class="layer-actions">
+          <el-icon size="12" title="定位" @click.stop="locateWidget(w)"><Aim /></el-icon>
           <el-icon size="12" @click.stop="toggleVisible(w)"><View v-if="w.visible" /><Hide v-else /></el-icon>
           <el-icon size="12" @click.stop="store.removeWidget(w.id)"><Close /></el-icon>
         </span>
+      </div>
+      <div v-if="filteredWidgets.length === 0" class="layer-empty">
+        {{ store.widgets.length === 0 ? '暂无图层' : '无匹配结果' }}
       </div>
     </div>
   </div>
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, nextTick } from 'vue'
 import { useEditorStore } from '../stores/editor.js'
-import { Document, Picture, FullScreen, TrendCharts, Histogram, PieChart, Rank, Timer, Grid, View, Hide, Close } from '@element-plus/icons-vue'
+import {
+  Document, Picture, FullScreen, TrendCharts, Histogram, PieChart,
+  Rank, Timer, Grid, View, Hide, Close, Search, Aim
+} from '@element-plus/icons-vue'
 
 const store = useEditorStore()
 const activeNames = ref(['base', 'chart'])
+const searchKeyword = ref('')
+const filterType = ref('')
+const editingId = ref(null)
+const editName = ref('')
+const editInputRef = ref(null)
 
 const sortedWidgets = computed(() => [...store.widgets].sort((a, b) => b.zIndex - a.zIndex))
+
+const filteredWidgets = computed(() => {
+  let list = sortedWidgets.value
+  if (filterType.value) {
+    list = list.filter(w => w.type === filterType.value)
+  }
+  if (searchKeyword.value.trim()) {
+    const kw = searchKeyword.value.trim().toLowerCase()
+    list = list.filter(w => {
+      const name = (w.name || w.type).toLowerCase()
+      const typeName = (store.typeNameMap[w.type] || '').toLowerCase()
+      return name.includes(kw) || typeName.includes(kw) || w.type.toLowerCase().includes(kw)
+    })
+  }
+  return list
+})
 
 const iconMap = {
   text: Document,
@@ -105,6 +179,43 @@ function onDrag(e, type) {
 function toggleVisible(w) {
   store.updateWidget(w.id, { visible: !w.visible })
 }
+
+function onLayerClick(id, e) {
+  store.selectWidget(id, e.ctrlKey || e.metaKey)
+  store.flashWidget(id)
+}
+
+function locateWidget(w) {
+  store.selectWidget(w.id, false)
+  store.flashWidget(w.id)
+}
+
+function startEdit(w) {
+  editingId.value = w.id
+  editName.value = w.name || w.type
+  nextTick(() => {
+    editInputRef.value && editInputRef.value.focus()
+    editInputRef.value && editInputRef.value.select()
+  })
+}
+
+function commitEdit(w) {
+  const name = editName.value.trim()
+  if (name) {
+    store.updateWidget(w.id, { name })
+  }
+  editingId.value = null
+}
+
+function cancelEdit() {
+  editingId.value = null
+}
+
+function highlightText(text, keyword) {
+  if (!keyword) return text
+  const reg = new RegExp(`(${keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'ig')
+  return text.replace(reg, '<span class="hl">$1</span>')
+}
 </script>
 
 <style scoped>
@@ -122,6 +233,36 @@ function toggleVisible(w) {
   font-weight: bold;
   color: #ccddee;
   border-bottom: 1px solid #2a3b4d;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.layer-title {
+  margin-top: 12px;
+}
+.layer-count {
+  font-size: 11px;
+  font-weight: normal;
+  color: #667788;
+}
+.layer-filters {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border-bottom: 1px solid #2a3b4d;
+}
+.search-input :deep(.el-input__wrapper),
+.filter-select :deep(.el-input__wrapper) {
+  background: #1b2838;
+  box-shadow: 0 0 0 1px #2a3b4d inset;
+}
+.search-input :deep(.el-input__inner),
+.filter-select :deep(.el-input__inner) {
+  color: #ccddee;
+}
+.search-input :deep(.el-input__inner::placeholder) {
+  color: #556677;
 }
 .comp-list {
   display: grid;
@@ -177,7 +318,29 @@ function toggleVisible(w) {
 .layer-name {
   flex: 1;
   margin-left: 6px;
-  text-transform: capitalize;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.layer-name :deep(.hl) {
+  color: #ffcc00;
+  font-weight: bold;
+  background: rgba(255, 204, 0, 0.15);
+  padding: 0 2px;
+  border-radius: 2px;
+}
+.layer-name-input {
+  flex: 1;
+  margin-left: 6px;
+  background: #0d1b2a;
+  border: 1px solid #409eff;
+  color: #fff;
+  font-size: 12px;
+  padding: 2px 6px;
+  border-radius: 3px;
+  outline: none;
+  width: 0;
+  min-width: 0;
 }
 .layer-actions {
   display: flex;
@@ -187,5 +350,11 @@ function toggleVisible(w) {
 }
 .layer-item:hover .layer-actions {
   opacity: 1;
+}
+.layer-empty {
+  padding: 24px 12px;
+  text-align: center;
+  font-size: 12px;
+  color: #556677;
 }
 </style>

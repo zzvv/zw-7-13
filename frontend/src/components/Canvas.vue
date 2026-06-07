@@ -1,6 +1,7 @@
 <template>
-  <div class="canvas-wrap" @wheel.prevent="handleWheel" @click.self="store.selectWidget(null)">
+  <div ref="wrapRef" class="canvas-wrap" @wheel.prevent="handleWheel" @click.self="store.selectWidget(null)">
     <div
+      ref="stageRef"
       class="canvas-stage"
       :style="stageStyle"
       @dragover.prevent
@@ -8,6 +9,7 @@
       @mousedown.self="onStageMouseDown"
     >
       <div
+        ref="innerRef"
         class="canvas-inner"
         :style="innerStyle"
       >
@@ -33,11 +35,54 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, watch, nextTick } from 'vue'
+import { storeToRefs } from 'pinia'
 import { useEditorStore } from '../stores/editor.js'
 import WidgetRenderer from './WidgetRenderer.vue'
 
 const store = useEditorStore()
+const { focusWidgetId } = storeToRefs(store)
+const wrapRef = ref(null)
+const stageRef = ref(null)
+const innerRef = ref(null)
+
+function scrollToWidget(id) {
+  const w = store.widgets.find(i => i.id === id)
+  if (!w || !wrapRef.value) return
+  nextTick(() => {
+    const wrap = wrapRef.value
+    const scale = store.scale
+    const canvasW = store.canvasWidth
+    const canvasH = store.canvasHeight
+
+    const widgetCenterX = (w.x + w.width / 2) * scale
+    const widgetCenterY = (w.y + w.height / 2) * scale
+
+    const totalScaledW = canvasW * scale
+    const totalScaledH = canvasH * scale
+
+    const offsetX = (wrap.clientWidth - totalScaledW) / 2
+    const offsetY = (wrap.clientHeight - totalScaledH) / 2
+
+    const targetLeft = widgetCenterX + offsetX - wrap.clientWidth / 2
+    const targetTop = widgetCenterY + offsetY - wrap.clientHeight / 2
+
+    const maxLeft = Math.max(0, totalScaledW - wrap.clientWidth)
+    const maxTop = Math.max(0, totalScaledH - wrap.clientHeight)
+
+    wrap.scrollTo({
+      left: Math.max(0, Math.min(maxLeft, targetLeft)),
+      top: Math.max(0, Math.min(maxTop, targetTop)),
+      behavior: 'smooth'
+    })
+  })
+}
+
+watch(focusWidgetId, (id) => {
+  if (id) {
+    scrollToWidget(id)
+  }
+}, { flush: 'post' })
 
 const stageStyle = computed(() => ({
   transform: `scale(${store.scale})`,

@@ -181,13 +181,16 @@ function toggleVisible(w) {
 }
 
 function onLayerClick(id, e) {
-  store.selectWidget(id, e.ctrlKey || e.metaKey)
-  store.flashWidget(id)
+  if (e.ctrlKey || e.metaKey) {
+    store.selectWidget(id, true)
+    store.flashWidget(id)
+  } else {
+    store.focusWidget(id)
+  }
 }
 
 function locateWidget(w) {
-  store.selectWidget(w.id, false)
-  store.flashWidget(w.id)
+  store.focusWidget(w.id)
 }
 
 function startEdit(w) {

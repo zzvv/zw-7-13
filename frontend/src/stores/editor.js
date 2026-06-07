@@ -14,6 +14,8 @@ export const useEditorStore = defineStore('editor', () => {
   const history = ref([])
   const historyIndex = ref(-1)
   const highlightId = ref(null)
+  const focusWidgetId = ref(null)
+  let highlightTimer = null
 
   const selectedWidgets = computed(() => widgets.value.filter(w => selectedIds.value.includes(w.id)))
   const maxZIndex = computed(() => widgets.value.length ? Math.max(...widgets.value.map(w => w.zIndex)) : 0)
@@ -81,11 +83,19 @@ export const useEditorStore = defineStore('editor', () => {
     if (patch.props) w.props = { ...w.props, ...patch.props }
   }
 
-  function flashWidget(id) {
+  function flashWidget(id, duration = 1200) {
+    if (highlightTimer) clearTimeout(highlightTimer)
     highlightId.value = id
-    setTimeout(() => {
+    highlightTimer = setTimeout(() => {
       highlightId.value = null
-    }, 1200)
+      highlightTimer = null
+    }, duration)
+  }
+
+  function focusWidget(id) {
+    selectWidget(id, false)
+    focusWidgetId.value = id
+    flashWidget(id, 2500)
   }
 
   function removeWidget(id) {
@@ -165,9 +175,9 @@ export const useEditorStore = defineStore('editor', () => {
   snapshot()
 
   return {
-    canvasWidth, canvasHeight, scale, widgets, selectedIds, selectedWidgets, highlightId, typeNameMap,
+    canvasWidth, canvasHeight, scale, widgets, selectedIds, selectedWidgets, highlightId, typeNameMap, focusWidgetId,
     history, historyIndex,
     addWidget, updateWidget, removeWidget, selectWidget, moveBy,
-    bringToFront, sendToBack, undo, redo, exportJSON, importJSON, clearCanvas, snapshot, flashWidget
+    bringToFront, sendToBack, undo, redo, exportJSON, importJSON, clearCanvas, snapshot, flashWidget, focusWidget
   }
 })
